@@ -1,48 +1,51 @@
-name: Build MY DEVOTION APP APK
+name: Android APK Build
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ "main" ]
-
-permissions:
-  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Check out project
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
-      - name: Set up Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Install project dependencies
-        run: npm install
+      - name: Prepare HTML app
+        run: |
+          mkdir -p www
+          file=$(find . -maxdepth 1 -type f -iname 'My_Devotion*.html' | head -n 1)
+          if [ -z "$file" ]; then
+            echo "My Devotion HTML file not found"
+            exit 1
+          fi
+          cp "$file" www/index.html
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7
+          npx cap init "My Devotion App" com.mydevotion.app --web-dir=www
 
-      - name: Generate Android project
-        run: npx cap add android
-
-      - name: Sync web app into Android project
-        run: npx cap sync android
-
-      - name: Build debug APK
-        working-directory: android
-        run: ./gradlew assembleDebug
+      - name: Build Android APK
+        run: |
+          npx cap add android
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: my-devotion-app-debug-apk
+          name: My-Devotion-App-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
